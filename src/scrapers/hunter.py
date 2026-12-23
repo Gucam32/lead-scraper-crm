@@ -26,9 +26,14 @@ class HunterScraper(BaseScraper):
             timeout=30.0,
             params={"api_key": api_key}
         )
+        self._valid_key = True
 
     async def search(self, job: ScrapeJob) -> AsyncGenerator[ScrapeResult, None]:
         """Search for emails by domain or company name."""
+        if not getattr(self, '_valid_key', False) or not self.client:
+            logger.warning("Hunter search skipped: invalid or missing API key")
+            return
+
         # Hunter is primarily for email finding, not company search
         # We'll use domain search if query looks like a domain
         query = job.query

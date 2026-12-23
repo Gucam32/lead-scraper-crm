@@ -30,13 +30,18 @@ class LinkedInScraper(BaseScraper):
                     "X-RapidAPI-Host": "linkedin-data-api.p.rapidapi.com",
                 }
             )
+            self._valid_key = True
         else:
             # Fallback to Selenium (requires manual setup)
             self.use_selenium = True
+            self._valid_key = False
             logger.warning("No RapidAPI key, falling back to Selenium (not implemented)")
 
     async def search(self, job: ScrapeJob) -> AsyncGenerator[ScrapeResult, None]:
         """Search LinkedIn for people/companies."""
+        if not getattr(self, '_valid_key', False) or not self.client:
+            logger.warning("LinkedIn search skipped: invalid or missing API key")
+            return
         if self.use_selenium:
             yield ScrapeResult(
                 success=False,
@@ -55,6 +60,23 @@ class LinkedInScraper(BaseScraper):
         # - Keywords + location -> search people
 
         try:
+            # Test client with a quick request
+            if not hasattr(self, '_client_tested'):
+                try:
+                    test_resp = await self.client.get(
+                        "https://linkedin-data-api.p.rapidapi.com/search-companies",
+                        params={"keywords": "test", "limit": 1}
+                    )
+                    if test_resp.status_code in (401, 403):
+                        logger.warning("LinkedIn API key invalid")
+                        self._valid_key = False
+                        return
+                except Exception:
+                    logger.warning("LinkedIn client test failed")
+                    self._valid_key = False
+                    return
+                self._client_tested = True
+
             # Try company search first
             async for result in self._search_companies(query, limit):
                 yield result

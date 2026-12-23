@@ -24,12 +24,21 @@ class GoogleMapsScraper(BaseScraper):
         api_key = self.config.get("api_key") or settings.google_maps_api_key
         if not api_key:
             raise ValueError("Google Maps API key required")
-        self.client = googlemaps.Client(key=api_key)
+        try:
+            self.client = googlemaps.Client(key=api_key)
+            self._valid_key = True
+        except ValueError as e:
+            logger.warning(f"Google Maps client init failed: {e}")
+            self.client = None
+            self._valid_key = False
         # For async, we'll use httpx directly
         self.async_client = httpx.AsyncClient(timeout=30.0)
 
     async def search(self, job: ScrapeJob) -> AsyncGenerator[ScrapeResult, None]:
         """Search for businesses using Google Maps Places API."""
+        if not getattr(self, '_valid_key', False):
+            logger.warning("Google Maps search skipped: invalid or missing API key")
+            return
         query = job.query
         location = job.location
         radius = job.radius
@@ -125,6 +134,9 @@ class GoogleMapsScraper(BaseScraper):
 
     async def _geocode_location(self, location: str) -> tuple:
         """Geocode location string to lat/lng."""
+        if not getattr(self, '_valid_key', False):
+            # Default to São Paulo if no valid key
+            return -23.5505, -46.6333
         if not location:
             # Default to São Paulo
             return -23.5505, -46.6333

@@ -29,9 +29,14 @@ class ApolloScraper(BaseScraper):
                 "Content-Type": "application/json",
             }
         )
+        self._valid_key = True
 
     async def search(self, job: ScrapeJob) -> AsyncGenerator[ScrapeResult, None]:
         """Search for contacts/companies on Apollo."""
+        if not getattr(self, '_valid_key', False) or not self.client:
+            logger.warning("Apollo search skipped: invalid or missing API key")
+            return
+
         # Apollo requires specific search parameters
         # We'll use the mixed companies/search endpoint
 
