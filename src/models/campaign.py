@@ -80,6 +80,8 @@ class Campaign(Base):
     lists = relationship("List", back_populates="campaign", lazy="selectin")
     call_logs = relationship("CallLog", back_populates="campaign", lazy="selectin")
 
+    owner = relationship("User", back_populates="owned_campaigns", lazy="selectin")
+
     # Indexes
     __table_args__ = (
         Index("ix_campaigns_status_owner", "status", "owner_id"),

@@ -13,6 +13,9 @@ from src.database import Base
 class DecisionMakerRole(str, PyEnum):
     OWNER = "owner"
     CEO = "ceo"
+    CTO = "cto"
+    CFO = "cfo"
+    COO = "coo"
     FOUNDER = "founder"
     PRESIDENT = "president"
     VP = "vp"
@@ -148,6 +151,9 @@ class DecisionMaker(Base):
         role_map = {
             DecisionMakerRole.OWNER: "Sócio/Proprietário",
             DecisionMakerRole.CEO: "CEO",
+            DecisionMakerRole.CTO: "CTO",
+            DecisionMakerRole.CFO: "CFO",
+            DecisionMakerRole.COO: "COO",
             DecisionMakerRole.FOUNDER: "Fundador",
             DecisionMakerRole.PRESIDENT: "Presidente",
             DecisionMakerRole.VP: "Vice-Presidente",
@@ -173,6 +179,9 @@ class DecisionMaker(Base):
         role_scores = {
             DecisionMakerRole.OWNER: 100,
             DecisionMakerRole.CEO: 95,
+            DecisionMakerRole.CTO: 95,
+            DecisionMakerRole.CFO: 90,
+            DecisionMakerRole.COO: 90,
             DecisionMakerRole.FOUNDER: 95,
             DecisionMakerRole.PRESIDENT: 90,
             DecisionMakerRole.VP: 85,

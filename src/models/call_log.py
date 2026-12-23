@@ -45,6 +45,7 @@ class CallLog(Base):
     decision_maker = relationship("DecisionMaker", lazy="selectin")
 
     campaign_id = Column(Integer, ForeignKey("campaigns.id"), nullable=True, index=True)
+    campaign = relationship("Campaign", back_populates="call_logs", lazy="selectin")
 
     # Call Details
     direction = Column(Enum(CallDirection), default=CallDirection.OUTBOUND, nullable=False)
@@ -97,8 +98,11 @@ class CallLog(Base):
     cost = Column(Float, nullable=True)  # Cost in USD/BRL
     quality_score = Column(Integer, nullable=True)  # MOS score 1-5
 
-    # Metadata
-    metadata = Column(JSON, nullable=True)  # Extra data
+    # Extra data
+    extra_data = Column(JSON, nullable=True)  # Extra data (renamed from metadata to avoid SQLAlchemy conflict)
+
+    # Agent/Rep relationship
+    agent = relationship("User", back_populates="call_logs", lazy="selectin")
 
     # Indexes
     __table_args__ = (

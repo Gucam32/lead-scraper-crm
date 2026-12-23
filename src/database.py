@@ -61,3 +61,8 @@ def get_db_session():
         yield db
     finally:
         db.close()
+
+
+def get_db_direct():
+    """Get database session directly (for CLI commands)."""
+    return SessionLocal()

@@ -15,7 +15,7 @@ from rich.prompt import Prompt, Confirm
 from sqlalchemy import func, or_
 
 from src.config import settings
-from src.database import init_db, get_db
+from src.database import init_db, get_db, get_db_direct
 from src.models import (
     Lead, LeadStatus, LeadSource, Business, DecisionMaker,
     CallLog, CallOutcome, Campaign, CampaignStatus, List, ListType,
@@ -82,7 +82,7 @@ def scrape_google_maps(
 
     async def _scrape():
         from src.database import get_db
-        db = next(get_db())
+        db = get_db_direct()
 
         scraper = GoogleMapsScraper({"api_key": settings.google_maps_api_key})
 
@@ -154,7 +154,7 @@ def scrape_cnpj(
 
     async def _scrape():
         from src.database import get_db
-        db = next(get_db())
+        db = get_db_direct()
 
         scraper = CNPJWSScraper()
 
@@ -321,7 +321,7 @@ def list_leads(
     offset: int = typer.Option(0, "--offset"),
 ):
     """List leads with filters."""
-    db = next(get_db())
+    db = get_db_direct()
 
     query = db.query(Lead)
 
@@ -372,7 +372,7 @@ def list_leads(
 @lead_app.command("show")
 def show_lead(lead_id: int):
     """Show detailed lead information."""
-    db = next(get_db())
+    db = get_db_direct()
     lead = db.query(Lead).filter(Lead.id == lead_id).first()
 
     if not lead:
@@ -469,7 +469,7 @@ def call_lead(
     meeting: bool = typer.Option(False, "--meeting", help="Mark as meeting scheduled"),
 ):
     """Log a call for a lead."""
-    db = next(get_db())
+    db = get_db_direct()
     lead = db.query(Lead).filter(Lead.id == lead_id).first()
 
     if not lead:
@@ -551,7 +551,7 @@ def change_status(
     new_status: str = typer.Argument(..., help="New status"),
 ):
     """Change lead status."""
-    db = next(get_db())
+    db = get_db_direct()
     lead = db.query(Lead).filter(Lead.id == lead_id).first()
 
     if not lead:
@@ -583,7 +583,7 @@ def export_leads(
     """Export leads for dialer import."""
     import pandas as pd
 
-    db = next(get_db())
+    db = get_db_direct()
     query = db.query(Lead)
 
     if status:
@@ -657,7 +657,7 @@ def create_campaign(
     states: Optional[str] = typer.Option(None, "--states", help="Comma-separated states (UF)"),
 ):
     """Create a new campaign."""
-    db = next(get_db())
+    db = get_db_direct()
 
     campaign = Campaign(
         name=name,
@@ -676,7 +676,7 @@ def create_campaign(
 @campaign_app.command("list")
 def list_campaigns():
     """List all campaigns."""
-    db = next(get_db())
+    db = get_db_direct()
     campaigns = db.query(Campaign).order_by(Campaign.created_at.desc()).all()
 
     table = Table(title="Campaigns")
@@ -709,7 +709,7 @@ def list_campaigns():
 @campaign_app.command("start")
 def start_campaign(campaign_id: int):
     """Start a campaign."""
-    db = next(get_db())
+    db = get_db_direct()
     campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
 
     if not campaign:
@@ -725,7 +725,7 @@ def start_campaign(campaign_id: int):
 @campaign_app.command("stats")
 def campaign_stats(campaign_id: int):
     """Show campaign statistics."""
-    db = next(get_db())
+    db = get_db_direct()
     campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
 
     if not campaign:
@@ -769,7 +769,7 @@ def dial(
     auto: bool = typer.Option(False, "--auto", "-a", help="Auto-dial next after each call"),
 ):
     """Start an interactive cold calling session."""
-    db = next(get_db())
+    db = get_db_direct()
 
     # Get leads to call
     pipeline = PipelineManager(db)
@@ -898,7 +898,7 @@ def dnc_add(
         console.print("[red]Provide at least one: --phone, --email, or --cnpj[/red]")
         return
 
-    db = next(get_db())
+    db = get_db_direct()
 
     dnc = DNCList(
         phone=phone,
@@ -924,7 +924,7 @@ def dnc_check(
     cnpj: Optional[str] = typer.Option(None, "--cnpj"),
 ):
     """Check if contact is in DNC list."""
-    db = next(get_db())
+    db = get_db_direct()
 
     is_dnc = DNCList.check_dnc(db, phone=phone, email=email, cnpj=cnpj)
 

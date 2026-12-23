@@ -34,6 +34,7 @@ class LeadStatus(str, PyEnum):
 
     # Calling pipeline
     CALLING = "calling"
+    GATEKEEPER = "gatekeeper"
     ANSWERED = "answered"
     VOICEMAIL = "voicemail"
     NO_ANSWER = "no_answer"
@@ -46,6 +47,11 @@ class LeadStatus(str, PyEnum):
     NOT_INTERESTED = "not_interested"
     MEETING_SCHEDULED = "meeting_scheduled"
     MEETING_COMPLETED = "meeting_completed"
+
+    # Follow-up / Multi-channel
+    CALLBACK_SCHEDULED = "callback_scheduled"
+    SENT_TO_EMAIL = "sent_to_email"
+    SENT_TO_WHATSAPP = "sent_to_whatsapp"
 
     # Closed
     CLOSED_WON = "closed_won"
@@ -101,8 +107,19 @@ class Lead(Base):
     business_id = Column(Integer, ForeignKey("businesses.id"), nullable=True, index=True)
     business = relationship("Business", back_populates="leads", lazy="selectin")
 
+    campaign_id = Column(Integer, ForeignKey("campaigns.id"), nullable=True, index=True)
+    campaign = relationship("Campaign", back_populates="leads", lazy="selectin")
+
+    list_id = Column(Integer, ForeignKey("lists.id"), nullable=True, index=True)
+    list = relationship("List", back_populates="leads", lazy="selectin")
+
+    owner_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    owner = relationship("User", back_populates="owned_leads", foreign_keys=[owner_id], lazy="selectin")
+
     decision_makers = relationship("DecisionMaker", back_populates="lead", lazy="selectin", cascade="all, delete-orphan")
-    call_logs = relationship("CallLog", back_populates="lead", lazy="selectin", cascade="all, delete-orphan", order_by="CallLog.created_at.desc()")
+    call_logs = relationship("CallLog", back_populates="lead", lazy="selectin", cascade="all, delete-orphan", order_by="CallLog.started_at.desc()")
+
+    tag_objects = relationship("Tag", secondary="lead_tags", back_populates="leads", lazy="selectin")
 
     # Indexes
     __table_args__ = (
