@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  app:
+    build: .
+    container_name: lead-scraper-crm
+    volumes:
+      - .:/app
+      - ./data:/app/data
+    environment:
+      - DATABASE_URL=sqlite:///data/leads.db
+      - GOOGLE_MAPS_API_KEY=${GOOGLE_MAPS_API_KEY}
+      - APOLLO_API_KEY=${APOLLO_API_KEY}
+      - HUNTER_API_KEY=${HUNTER_API_KEY}
+      - RAPIDAPI_KEY=${RAPIDAPI_KEY}
+      - CNPJ_WS_TOKEN=${CNPJ_WS_TOKEN}
+      - RECEITA_WS_TOKEN=${RECEITA_WS_TOKEN}
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
+      - TWILIO_PHONE_NUMBER=${TWILIO_PHONE_NUMBER}
+      - PROXY_URL=${PROXY_URL}
+    command: python -m src.cli --help
+    stdin_open: true
+    tty: true
+
+  # Optional: PostgreSQL for production
+  # postgres:
+  #   image: postgres:16-alpine
+  #   container_name: lead-scraper-db
+  #   environment:
+  #     POSTGRES_DB: leadscraper
+  #     POSTGRES_USER: leadscraper
+  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+  #   ports:
+  #     - "5432:5432"
+
+  # Optional: Redis for caching/queue
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: lead-scraper-redis
+  #   ports:
+  #     - "6379:6379"
+
+volumes:
+  # postgres_data:

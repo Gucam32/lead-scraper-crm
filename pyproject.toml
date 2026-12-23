@@ -1,0 +1,98 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lead-scraper-crm"
+version = "0.1.0"
+description = "Lead Scraper CRM for B2B Cold Calling"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "Gustavo", email = "gusta@example.com"}
+]
+keywords = ["lead-generation", "crm", "cold-calling", "b2b", "scraping"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+    "sqlalchemy>=2.0.30",
+    "alembic>=1.13.1",
+    "pydantic>=2.7.1",
+    "pydantic-settings>=2.3.3",
+    "python-dotenv>=1.0.1",
+    "httpx>=0.27.0",
+    "requests>=2.31.0",
+    "beautifulsoup4>=4.12.2",
+    "lxml>=5.2.2",
+    "playwright>=1.43.0",
+    "selenium>=4.21.0",
+    "webdriver-manager>=4.0.1",
+    "googlemaps>=4.10.0",
+    "pandas>=2.2.2",
+    "openpyxl>=3.1.2",
+    "phonenumbers>=8.13.33",
+    "email-validator>=2.1.0.post1",
+    "typer>=0.12.3",
+    "rich>=13.7.1",
+    "tabulate>=0.9.0",
+    "asyncio-throttle>=1.0.2",
+    "tenacity>=8.2.3",
+    "python-dateutil>=2.9.0.post0",
+    "pytz>=2024.1",
+    "faker>=25.1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2.1",
+    "pytest-asyncio>=0.23.6",
+    "pytest-cov>=5.0.0",
+    "httpx-mock>=0.7.0",
+    "types-requests>=2.31.0.20240416",
+    "ruff>=0.4.0",
+    "mypy>=1.9.0",
+    "black>=24.3.0",
+]
+twilio = [
+    "twilio>=9.0.0",
+]
+
+[project.scripts]
+lead-scraper = "src.cli:app"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+select = ["E", "F", "I", "W", "UP", "B", "C4", "SIM", "T20"]
+ignore = ["E501", "B008"]
+exclude = ["alembic", ".venv", "venv", "build", "dist"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = false
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-v --tb=short"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["*"]
