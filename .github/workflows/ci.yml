@@ -1,0 +1,331 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Test scrapers weekly (Monday 6 AM UTC)
+    - cron: '0 6 * * 1'
+  workflow_dispatch:  # Manual trigger
+
+env:
+  PYTHON_VERSION: '3.11'
+  DATABASE_URL: 'sqlite:///test.db'
+
+jobs:
+  # ============================================================
+  # 1. Code Quality (Lint, Type Check, Format)
+  # ============================================================
+  lint:
+    name: Code Quality
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install ruff mypy black
+
+      - name: Run Ruff (lint)
+        run: ruff check src/ tests/ --output-format=github
+
+      - name: Run Black (format check)
+        run: black --check --diff src/ tests/
+
+      - name: Run MyPy (type check)
+        run: mypy src/ --ignore-missing-imports
+
+  # ============================================================
+  # 2. Unit Tests
+  # ============================================================
+  test:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: leadscraper_test
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest pytest-asyncio pytest-cov pytest-mock
+
+      - name: Wait for PostgreSQL
+        run: |
+          for i in {1..30}; do
+            pg_isready -h localhost -p 5432 -U test && break
+            sleep 1
+          done
+
+      - name: Run tests
+        env:
+          DATABASE_URL: postgresql://test:test@localhost:5432/leadscraper_test
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          APOLLO_API_KEY: ${{ secrets.APOLLO_API_KEY }}
+          HUNTER_API_KEY: ${{ secrets.HUNTER_API_KEY }}
+          RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
+        run: |
+          pytest tests/ -v --tb=short --cov=src --cov-report=term-missing --cov-report=xml
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v4
+        with:
+          files: ./coverage.xml
+          flags: unittests
+          fail_ci_if_error: false
+
+  # ============================================================
+  # 3. Scraper Integration Tests (scheduled/manual only)
+  # ============================================================
+  scraper-tests:
+    name: Scraper Integration Tests
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Test Google Maps API
+        if: env.GOOGLE_MAPS_API_KEY != ''
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+        run: |
+          python -c "
+import asyncio
+import sys
+sys.path.insert(0, 'src')
+from scrapers import GoogleMapsScraper
+from scrapers.base import ScrapeJob
+
+async def test():
+    scraper = GoogleMapsScraper({'api_key': '$GOOGLE_MAPS_API_KEY'})
+    job = ScrapeJob(query='padaria', location='São Paulo, SP', limit=1)
+    count = 0
+    async for result in scraper.search(job):
+        if result.success:
+            print(f'✓ Google Maps: Found {result.data.get(\"name\", \"unknown\")}')
+            count += 1
+        else:
+            print(f'✗ Google Maps failed: {result.error}')
+            sys.exit(1)
+        if count >= 1:
+            break
+    await scraper.close()
+
+asyncio.run(test())
+          "
+
+      - name: Test CNPJ.ws API
+        run: |
+          python -c "
+import asyncio
+import sys
+sys.path.insert(0, 'src')
+from scrapers import CNPJWSScraper
+from scrapers.base import ScrapeJob
+
+async def test():
+    scraper = CNPJWSScraper()
+    # Test with known CNPJ (Magazine Luiza)
+    job = ScrapeJob(query='47960950000121', limit=1)
+    count = 0
+    async for result in scraper.search(job):
+        if result.success:
+            print(f'✓ CNPJ.ws: Found {result.data.get(\"name\", \"unknown\")}')
+            count += 1
+        else:
+            print(f'✗ CNPJ.ws failed: {result.error}')
+            sys.exit(1)
+        if count >= 1:
+            break
+    await scraper.close()
+
+asyncio.run(test())
+          "
+
+      - name: Test ReceitaWS API
+        run: |
+          python -c "
+import asyncio
+import sys
+sys.path.insert(0, 'src')
+from scrapers import ReceitaWSScraper
+from scrapers.base import ScrapeJob
+
+async def test():
+    scraper = ReceitaWSScraper()
+    # Test with known CNPJ (Magazine Luiza)
+    job = ScrapeJob(query='47960950000121', limit=1)
+    count = 0
+    async for result in scraper.search(job):
+        if result.success:
+            print(f'✓ ReceitaWS: Found {result.data.get(\"name\", \"unknown\")}')
+            count += 1
+        else:
+            print(f'✗ ReceitaWS failed: {result.error}')
+            # ReceitaWS can be flaky, don't fail CI
+            print('  (ReceitaWS may be rate limited)')
+        if count >= 1:
+            break
+    await scraper.close()
+
+asyncio.run(test())
+          "
+
+  # ============================================================
+  # 4. Security Scan
+  # ============================================================
+  security:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'sarif'
+          output: 'trivy.sarif'
+          severity: 'CRITICAL,HIGH'
+
+      - name: Upload to GitHub Security
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: 'trivy.sarif'
+
+      - name: Check for secrets (truffleHog)
+        uses: trufflesecurity/trufflehog@main
+        with:
+          path: ./
+          base: main
+          head: HEAD
+          extra_args: --fail --no-verification
+
+  # ============================================================
+  # 5. Docker Build & Test
+  # ============================================================
+  docker:
+    name: Build Docker Image
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: false
+          tags: lead-scraper-crm:${{ github.sha }}
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Test Docker image
+        run: |
+          docker run --rm lead-scraper-crm:${{ github.sha }} python -m src.cli --help
+          docker run --rm lead-scraper-crm:${{ github.sha }} python -c "import src; print('✓ Import OK')"
+
+  # ============================================================
+  # 6. Deploy (optional - configure for your hosting)
+  # ============================================================
+  # deploy:
+  #   name: Deploy to Production
+  #   runs-on: ubuntu-latest
+  #   needs: [lint, test, security, docker]
+  #   if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  #   environment: production
+  #   steps:
+  #     - name: Deploy to server
+  #       run: |
+  #         # Configure your deployment here
+  #         # Examples:
+  #         # - SSH to server and docker-compose up
+  #         # - Deploy to AWS ECS/Fargate
+  #         # - Deploy to Railway/Render/Fly.io
+  #         echo "Configure deployment in this step"
+
+  # ============================================================
+  # 7. Notify on Failure
+  # ============================================================
+  notify:
+    name: Notify on Failure
+    runs-on: ubuntu-latest
+    needs: [lint, test, scraper-tests, security, docker]
+    if: failure()
+    steps:
+      - name: Create failure summary
+        run: |
+          echo "## ❌ CI Failed" >> $GITHUB_STEP_SUMMARY
+          echo "Workflow: ${{ github.workflow }}" >> $GITHUB_STEP_SUMMARY
+          echo "Run: ${{ github.run_id }}" >> $GITHUB_STEP_SUMMARY
+          echo "Branch: ${{ github.ref }}" >> $GITHUB_STEP_SUMMARY
+          echo "Commit: ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+
+      # Uncomment and configure for Slack/Discord/Email notifications
+      # - name: Notify Slack
+      #   uses: 8398a7/action-slack@v3
+      #   with:
+      #     status: failure
+      #     channel: '#alerts'
+      #     text: 'Lead Scraper CI failed!'
+      #   env:
+      #     SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
+
+      # - name: Notify Discord
+      #   uses: sarisia/actions-status-discord@v1
+      #   if: failure()
+      #   with:
+      #     webhook: ${{ secrets.DISCORD_WEBHOOK }}
+      #     status: failure

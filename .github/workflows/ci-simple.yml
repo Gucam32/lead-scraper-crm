@@ -1,0 +1,48 @@
+name: CI (No External APIs)
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  PYTHON_VERSION: '3.11'
+
+jobs:
+  lint-and-test:
+    name: Lint & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install ruff mypy black pytest pytest-asyncio pytest-cov pytest-mock
+
+      - name: Run Ruff (lint)
+        run: ruff check src/ tests/ --output-format=github
+
+      - name: Run Black (format check)
+        run: black --check --diff src/ tests/
+
+      - name: Run MyPy (type check)
+        run: mypy src/ --ignore-missing-imports
+
+      - name: Run unit tests (no external APIs)
+        run: pytest tests/ -v --tb=short --cov=src --cov-report=term-missing
+        env:
+          # Use dummy keys for tests that don't actually call APIs
+          GOOGLE_MAPS_API_KEY: dummy
+          APOLLO_API_KEY: dummy
+          HUNTER_API_KEY: dummy
+          RAPIDAPI_KEY: dummy
